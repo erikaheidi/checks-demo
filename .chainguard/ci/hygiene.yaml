@@ -12,11 +12,12 @@ checks:
       with a shebang that aren't executable, and files with Windows (CRLF) line endings.
     shell: bash
     script: |
+      # Checks runs bash scripts with -e. `|| true` keeps a grep that finds nothing from ending the script.
       set -o pipefail
       max_mib=5
       : > /var/tmp/findings
       # Conflict markers git leaves in a file after a merge it couldn't finish.
-      git grep -nIE '^(<<<<<<<|>>>>>>>)( |$)' -- . | while IFS=: read -r f l _; do
+      { git grep -nIE '^(<<<<<<<|>>>>>>>)( |$)' -- . || true; } | while IFS=: read -r f l _; do
         echo "error|$f|$l|conflict-marker|Leftover merge conflict marker"
       done >> /var/tmp/findings
       # Files this pull request adds that are bigger than $max_mib MiB. Without a
@@ -45,7 +46,7 @@ checks:
       done >> /var/tmp/findings
       # CRLF line endings, except in files that Windows tools expect to have them.
       git ls-files --eol | awk '$1 ~ /^i\/(crlf|mixed)$/' | sed 's/^[^\t]*\t//' |
-        grep -viE '\.(bat|cmd|ps1|sln|vcxproj)$' | while IFS= read -r f; do
+        { grep -viE '\.(bat|cmd|ps1|sln|vcxproj)$' || true; } | while IFS= read -r f; do
           echo "warning|$f||crlf|Windows (CRLF) line endings. Add a .gitattributes rule or convert the file to LF."
         done >> /var/tmp/findings
 
